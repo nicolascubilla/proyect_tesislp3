@@ -1,0 +1,5 @@
+
+  SELECT *
+  FROM v_pedido_compra_detalle
+  WHERE fecha_pedido::date BETWEEN '2025-09-01' AND '2025-09-27'
+ AND estado = 'FINALIZADO' ORDER BY id_pedido DESC

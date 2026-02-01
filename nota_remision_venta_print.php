@@ -1,0 +1,176 @@
+<?php
+include_once './tcpdf/tcpdf.php';
+include_once 'clases/conexion.php';
+
+class MYPDF extends TCPDF {
+    public function Footer() {
+        $this->SetY(-15);
+        $this->SetFont('helvetica', 'I', 8);
+        $this->Cell(0, 0, 'Pag. ' . $this->getAliasNumPage() . '/' . $this->getAliasNbPages(), 0, false, 'R', 0, '', 0, false, 'T', 'M');
+    }
+}
+
+// create new PDF document
+$pdf = new MYPDF(PDF_PAGE_ORIENTATION, PDF_UNIT, PDF_PAGE_FORMAT, true, 'UTF-8', false);
+
+// set document information
+$pdf->SetCreator(PDF_CREATOR);
+$pdf->SetAuthor('nicolas cubilla');
+$pdf->SetTitle('NOTA DE REMISIÓN');
+$pdf->SetSubject('Nota Remisión Venta');
+$pdf->SetKeywords('TCPDF, PDF, nota, remisión, venta');
+$pdf->setPrintHeader(false);
+
+// set margins
+$pdf->SetMargins(15, 15, 15);
+$pdf->SetAutoPageBreak(TRUE, PDF_MARGIN_BOTTOM);
+
+// AGREGAR PAGINA
+$pdf->AddPage('P', 'LETTER');
+
+// Recuperar los datos
+$rem_cod = $_REQUEST['rem_cod'];
+$cabeceras = consultas::get_datos("SELECT DISTINCT * FROM v_nota_remision_venta_completa WHERE rem_cod = $rem_cod");
+$detalles = consultas::get_datos("SELECT * FROM v_nota_remision_venta_completa WHERE rem_cod = $rem_cod");
+
+$pdf->SetFont('times', 'B', 16);
+
+// Logo
+$logo_path = 'C:/wamp64/www/lp3/img/carpin_la_familyfull.jpg';
+if (file_exists($logo_path)) {
+    $pdf->Image($logo_path, 15, 13, 25, 0, '', '', 'T', false, 100, '', false, false, 0, false, false, false);
+}
+
+// Título y encabezado para cliente
+$pdf->Cell(0, 0, "NOTA DE REMISIÓN / GUÍA DE ENTREGA", 0, 1, 'C');
+$pdf->SetFont('times', 'B', 12);
+$pdf->Ln(8);
+
+$pdf->SetFont('times', '', 11);
+
+if (!empty($cabeceras)) {
+    $cabecera = $cabeceras[0];
+    
+    // Información principal - 2 columnas
+    $pdf->SetFont('', 'B', 11);
+    $pdf->Cell(40, 6, 'N° REMISIÓN:', 0, 0, 'L');
+    $pdf->SetFont('', '');
+    $pdf->Cell(40, 6, $cabecera['nro_remision'], 0, 0, 'L');
+    
+    $pdf->SetFont('', 'B', 11);
+    $pdf->Cell(30, 6, 'FECHA:', 0, 0, 'L');
+    $pdf->SetFont('', '');
+    $pdf->Cell(0, 6, $cabecera['fecha'], 0, 1, 'L');
+    
+    $pdf->SetFont('', 'B', 11);
+    $pdf->Cell(40, 6, 'CÓDIGO VENTA:', 0, 0, 'L');
+    $pdf->SetFont('', '');
+    $pdf->Cell(40, 6, $cabecera['ven_cod'], 0, 0, 'L');
+    
+    $pdf->SetFont('', 'B', 11);
+    $pdf->Cell(30, 6, 'ESTADO:', 0, 0, 'L');
+    $pdf->SetFont('', '');
+    $pdf->Cell(0, 6, $cabecera['estado'], 0, 1, 'L');
+    
+    $pdf->Ln(5);
+    
+    // Información del cliente
+    $pdf->SetFont('', 'B', 12);
+    $pdf->Cell(0, 6, 'DATOS DEL CLIENTE', 0, 1, 'L');
+    $pdf->SetFont('', '', 11);
+    $pdf->Cell(0, 6, 'Cliente: ' . $cabecera['cliente'], 0, 1, 'L');
+    
+    if (!empty($cabecera['direccion_entrega'])) {
+        $pdf->Cell(0, 6, 'Dirección entrega: ' . $cabecera['direccion_entrega'], 0, 1, 'L');
+    }
+    
+    $pdf->Ln(5);
+    
+    // TABLA DE ARTÍCULOS
+    $pdf->SetFont('', 'B', 12);
+    $pdf->Cell(0, 6, 'ARTÍCULOS ENTREGADOS', 0, 1, 'L');
+    $pdf->Ln(2);
+    
+    // Encabezado de tabla
+    $pdf->SetFillColor(200, 200, 200);
+    $pdf->SetFont('', 'B', 10);
+    $pdf->Cell(100, 8, 'DESCRIPCIÓN', 1, 0, 'C', 1);
+    $pdf->Cell(25, 8, 'CANTIDAD', 1, 0, 'C', 1);
+    $pdf->Cell(30, 8, 'PRECIO UNIT.', 1, 0, 'C', 1);
+    $pdf->Cell(30, 8, 'SUBTOTAL', 1, 1, 'C', 1);
+    
+    $pdf->SetFont('', '', 10);
+    $total_general = 0;
+    
+    foreach ($detalles as $detalle) {
+        $pdf->Cell(100, 8, $detalle['art_descri'], 1, 0, 'L');
+        $pdf->Cell(25, 8, number_format($detalle['cantidad'], 0), 1, 0, 'C');
+        $pdf->Cell(30, 8, number_format($detalle['precio_unitario'], 0, ',', '.'), 1, 0, 'R');
+        $pdf->Cell(30, 8, number_format($detalle['subtotal'], 0, ',', '.'), 1, 1, 'R');
+        $total_general += $detalle['subtotal'];
+    }
+    
+    // Total general
+    $pdf->SetFont('', 'B', 10);
+    $pdf->Cell(155, 8, 'TOTAL GENERAL', 1, 0, 'R', 1);
+    $pdf->Cell(30, 8, number_format($total_general, 0, ',', '.'), 1, 1, 'R', 1);
+    
+    $pdf->Ln(8);
+    
+    // Información de entrega
+    $pdf->SetFont('', 'B', 12);
+    $pdf->Cell(0, 6, 'INFORMACIÓN DE ENTREGA', 0, 1, 'L');
+    $pdf->SetFont('', '', 11);
+    
+    if (!empty($cabecera['fecha_entrega'])) {
+        $pdf->Cell(50, 6, 'Fecha de entrega:', 0, 0, 'L');
+        $pdf->Cell(0, 6, $cabecera['fecha_entrega'], 0, 1, 'L');
+    }
+    
+    if (!empty($cabecera['persona_recibe'])) {
+        $pdf->Cell(50, 6, 'Persona que recibe:', 0, 0, 'L');
+        $pdf->Cell(0, 6, $cabecera['persona_recibe'], 0, 1, 'L');
+    }
+    
+    $pdf->Ln(5);
+    
+    // Observaciones
+    if (!empty($cabecera['observaciones'])) {
+        $pdf->SetFont('', 'B', 12);
+        $pdf->Cell(0, 6, 'OBSERVACIONES', 0, 1, 'L');
+        $pdf->SetFont('', '', 11);
+        $pdf->MultiCell(0, 6, $cabecera['observaciones'], 0, 'L');
+        $pdf->Ln(5);
+    }
+    
+    // FIRMAS
+    $pdf->Ln(15);
+    $pdf->SetFont('', 'B', 11);
+    $pdf->Cell(0, 1, '', 'T', 1, 'C');
+    $pdf->Cell(0, 8, 'RECIBÍ CONFORME', 0, 1, 'C');
+    
+    $pdf->SetFont('', '', 10);
+    $pdf->Cell(85, 8, '_________________________', 0, 0, 'C');
+    $pdf->Cell(85, 8, '_________________________', 0, 1, 'C');
+    
+    $pdf->Cell(85, 6, 'Firma y Sello del Cliente', 0, 0, 'C');
+    $pdf->Cell(85, 6, 'Firma y Sello del Transportista', 0, 1, 'C');
+    
+    if (!empty($cabecera['firma_recibo'])) {
+        $pdf->SetFont('', 'I', 9);
+        $pdf->Cell(0, 6, 'Firma registrada: ' . $cabecera['firma_recibo'], 0, 1, 'C');
+    }
+    
+    // Información del sistema (más discreta)
+    $pdf->SetFont('', 'I', 8);
+    $pdf->Cell(0, 5, 'Sucursal: ' . $cabecera['sucursal'] . ' | Usuario: ' . $cabecera['usuario'], 0, 1, 'L');
+    $pdf->Cell(0, 5, 'Documento generado el: ' . date('d/m/Y H:i:s'), 0, 1, 'L');
+
+} else {
+    $pdf->SetFont('', 'B', 14);
+    $pdf->Cell(0, 10, "NO SE ENCONTRÓ LA NOTA DE REMISIÓN", 0, 1, 'C');
+}
+
+// SALIDA AL NAVEGADOR
+$pdf->Output('nota_remision_' . $rem_cod . '.pdf', 'I');
+?>
